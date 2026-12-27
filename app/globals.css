@@ -15,3 +15,5 @@ main:has(.erp){max-width:1300px}.erp{display:grid;grid-template-columns:210px mi
 @media(max-width:700px){.erp{grid-template-columns:1fr}.erp nav{display:flex;overflow-x:auto}.erp nav button{width:auto;white-space:nowrap}}
 header{position:relative;padding-top:24px}header .logo{display:block;min-height:160px}header img{height:160px}@media(min-width:640px){header .logo{min-height:192px}header img{height:192px}}
 .discreto{position:absolute;top:0;right:0;font-size:13px;opacity:.6}.vista{display:block;height:140px;max-width:100%;object-fit:contain;margin:auto}
+.sinpe{background:#111;border:2px solid #D4AF37;border-radius:12px;padding:16px;margin:12px 0;text-align:center}.sinpe strong{display:block;font-size:32px;color:#F3D06B}.ancho{width:100%;font-size:18px;padding:14px}
+.qr{text-align:center}.qr img{width:280px;max-width:100%}

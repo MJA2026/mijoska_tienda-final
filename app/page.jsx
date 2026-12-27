@@ -57,10 +57,17 @@ export default function Tienda() {
       {entrega === "Expres" && <><button type="button" onClick={gps}>{d.gps ? "✓ Ubicación capturada" : "📍 Compartir ubicación GPS"}</button>{campo("senas", "Señas exactas")}</>}
       {entrega === "Correos" && [["provincia", "Provincia"], ["canton", "Cantón"], ["distrito", "Distrito"], ["direccion", "Dirección exacta"]].map(([k, t]) => campo(k, t))}
       <p>Envío: {crc(envio)}</p><h2>Total: {crc(total)}</h2>
-      <p>Pagá por SINPE Móvil al <b>{cfg.sinpe_numero || "(sin configurar)"}</b> {cfg.sinpe_titular} y subí el comprobante:</p>
-      {cfg.sinpe_numero && <button type="button" onClick={() => navigator.clipboard.writeText(cfg.sinpe_numero).then(() => setCopiado(true), () => setMsg("No se pudo copiar. Copiá el número a mano."))}>{copiado ? "✓ Número copiado" : "Copiar número SINPE"}</button>}
-      <input type="file" required accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files[0])} />
-      <button disabled={busy || !cfg.sinpe_numero}>{busy ? "Enviando…" : "Confirmar pedido"}</button>
+      <div className="sinpe">
+        <h3>Pago por SINPE Móvil</h3>
+        <p>Número</p><strong>{cfg.sinpe_numero || "Sin configurar"}</strong>
+        {cfg.sinpe_numero && <button type="button" className="ancho" onClick={() => navigator.clipboard.writeText(cfg.sinpe_numero).then(() => setCopiado(true), () => setMsg("No se pudo copiar. Copiá el número a mano."))}>{copiado ? "✓ Número copiado" : "Copiar número"}</button>}
+        <p>A nombre de <b>{cfg.sinpe_nombre || "(sin configurar)"}</b></p>
+        <p>Monto exacto (joyas + envío)</p><strong>{crc(total)}</strong>
+        <label>Foto o captura del comprobante (obligatoria)
+          <input type="file" required accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files[0] || null)} />
+        </label>
+      </div>
+      <button disabled={busy || !cfg.sinpe_numero || !file}>{busy ? "Enviando…" : "Confirmar pedido"}</button>
     </form>}
   </>);
 }
