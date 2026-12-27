@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import { db, crc, foto } from "@/lib/db";
-import LogoDorado from "./components/LogoDorado";
 
 export default function Tienda() {
   const [ps, setPs] = useState(null), [cfg, setCfg] = useState({}), [car, setCar] = useState({});
@@ -37,11 +36,6 @@ export default function Tienda() {
   return (<>
     {msg && <p role="status" className="c">{msg}</p>}
     <section className="hero">
-      {/* oculta el encabezado del layout solo en la portada */}
-      <style>{"main>header{display:none}"}</style>
-      <LogoDorado />
-      <h1>MIJOSKA Joyería Artesanal</h1>
-      <a href="/admin" style={{ fontSize: 13, opacity: 0.6 }}>Admin</a><p>Piezas hechas a mano en Costa Rica.</p>
       {!ps ? <p role="status">✦ Preparando las primeras piezas…</p> : !ps.length && !msg && <p className="c">✦ Muy pronto vas a ver aquí nuestra colección.</p>}
     </section>
     <div className="g">{(ps || []).map((p) => (

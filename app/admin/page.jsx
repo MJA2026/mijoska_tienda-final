@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { db, crc, foto } from "@/lib/db";
+import Marca from "../components/Marca";
 
 const mes = (f) => new Date(f).toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" }).slice(0, 7);
 const datos = (e) => { e.preventDefault(); return Object.fromEntries(new FormData(e.target)); };
@@ -145,6 +146,7 @@ export default function Admin() {
       <p>Creá el usuario en Supabase → Authentication → Add user (con “Auto Confirm”) y asignale acá su rol.</p>
       <Ficha boton="Asignar rol" onSave={(f) => hacer(db.rpc("asignar_rol", { p_correo: f.correo, p_rol: f.rol }))} campos={[["correo", "Correo", "email"], ["rol", "Rol", ["vendedor", "admin", "quitar"]]]} />
     </>}
+    {tab === "Ajustes" && cfg.id && <Marca key={cfg.logo_url + cfg.eslogan} cfg={cfg} hacer={hacer} />}
     {tab === "Ajustes" && <Ficha key={JSON.stringify(cfg)} inicial={cfg} onSave={(f) => hacer(db.from("config").update(f).eq("id", 1))} campos={[["sinpe_numero", "Número SINPE"], ["sinpe_titular", "Titular"], ["envio_expres", "Tarifa exprés ₡", "number"], ["envio_correos", "Tarifa Correos ₡", "number"]]} />}
     </section>
   </div>);
