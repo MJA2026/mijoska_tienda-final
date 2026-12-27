@@ -17,3 +17,4 @@ header{position:relative;padding-top:24px}header .logo{display:block;min-height:
 .discreto{position:absolute;top:0;right:0;font-size:13px;opacity:.6}.vista{display:block;height:140px;max-width:100%;object-fit:contain;margin:auto}
 .sinpe{background:#111;border:2px solid #D4AF37;border-radius:12px;padding:16px;margin:12px 0;text-align:center}.sinpe strong{display:block;font-size:32px;color:#F3D06B}.ancho{width:100%;font-size:18px;padding:14px}
 .qr{text-align:center}.qr img{width:280px;max-width:100%}
+input.sw{appearance:none;width:44px;height:24px;border-radius:12px;padding:0;background:#333;position:relative;cursor:pointer;vertical-align:middle}input.sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#f4f1e8}input.sw:checked{background:#D4AF37}input.sw:checked::after{left:22px}.oro{color:#D4AF37}

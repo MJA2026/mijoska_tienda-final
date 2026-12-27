@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Resenas from "./components/Resenas";
 import { db, crc, foto } from "@/lib/db";
 
 export default function Tienda() {
@@ -78,5 +79,6 @@ export default function Tienda() {
       </div>
       <button disabled={busy || !cfg.sinpe_numero || !file}>{busy ? "Enviando…" : "Confirmar pedido"}</button>
     </form>}
+    <Resenas />
   </>);
 }
