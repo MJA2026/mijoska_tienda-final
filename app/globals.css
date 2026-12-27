@@ -1,7 +1,8 @@
 body{margin:0;background:#111111;color:#f4f1e8;font-family:system-ui,sans-serif}
 main{max-width:1000px;margin:auto;padding:16px}
 h1,h2,h3{font-family:Georgia,serif;font-weight:400;color:#D4AF37}
-header{text-align:center}header img{height:150px}
+header{text-align:center}header img{height:112px;max-width:100%;object-fit:contain;filter:drop-shadow(0 0 12px rgba(243,208,107,.4))}@media(min-width:640px){header img{height:128px}}
+.admin{display:inline-block;margin:8px;padding:8px 18px;border:1px solid #D4AF37;border-radius:6px;text-decoration:none}.hero{text-align:center;padding:32px 16px}
 .g{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
 .c{background:#1F1F23;border:1px solid #D4AF3766;border-radius:10px;padding:12px;margin-bottom:12px;overflow-x:auto}
 .c>img{width:100%;aspect-ratio:1;object-fit:contain}

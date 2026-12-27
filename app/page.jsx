@@ -3,15 +3,15 @@ import { useEffect, useState } from "react";
 import { db, crc, foto } from "@/lib/db";
 
 export default function Tienda() {
-  const [ps, setPs] = useState([]), [cfg, setCfg] = useState({}), [car, setCar] = useState({});
+  const [ps, setPs] = useState(null), [cfg, setCfg] = useState({}), [car, setCar] = useState({});
   const [entrega, setEntrega] = useState("Retiro"), [d, setD] = useState({});
   const [file, setFile] = useState(null), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   const cargar = () => {
-    db.from("productos").select("id,nombre,categoria,materiales,medidas,precio,stock,foto").eq("activo", true).then((r) => setPs(r.data || []));
+    db.from("productos").select("id,nombre,categoria,materiales,medidas,precio,stock,foto").eq("activo", true).then((r) => { setPs(r.data || []); if (r.error) setMsg("No pudimos cargar el catálogo. Recargá la página."); });
     db.from("config").select("*").single().then((r) => setCfg(r.data || {}));
   };
   useEffect(cargar, []);
-  const items = ps.filter((p) => car[p.id]);
+  const items = (ps || []).filter((p) => car[p.id]);
   const envio = { Retiro: 0, Expres: cfg.envio_expres, Correos: cfg.envio_correos }[entrega] || 0;
   const total = items.reduce((s, p) => s + p.precio * car[p.id], envio);
   const campo = (k, t) => <input key={k} required placeholder={t} value={d[k] || ""} onChange={(e) => setD({ ...d, [k]: e.target.value })} />;
@@ -34,7 +34,10 @@ export default function Tienda() {
 
   return (<>
     {msg && <p role="status" className="c">{msg}</p>}
-    <div className="g">{ps.map((p) => (
+    <section className="hero"><h1>MIJOSKA Joyería Artesanal</h1><p>Piezas hechas a mano en Costa Rica.</p>
+      {!ps ? <p role="status">✦ Preparando las primeras piezas…</p> : !ps.length && !msg && <p className="c">✦ Muy pronto vas a ver aquí nuestra colección.</p>}
+    </section>
+    <div className="g">{(ps || []).map((p) => (
       <article className="c" key={p.id}>
         <img src={foto(p)} alt={p.nombre} />
         <h3>{p.nombre}</h3><p>{p.materiales}<br />{p.medidas}</p><b>{crc(p.precio)}</b><br />
