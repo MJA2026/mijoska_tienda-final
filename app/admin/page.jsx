@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { db, crc, foto } from "@/lib/db";
+import Marketing from "../components/Marketing";
+import Cumples from "../components/Cumples";
 import Marca from "../components/Marca";
 import QrTienda from "../components/QrTienda";
 
@@ -11,7 +13,7 @@ const Tabla = ({ h, f }) => <div className="c"><table><thead><tr>{h.map((x) => <
 const VENTA = ["Pagado", "Enviado", "Entregado"];
 const dia = (f) => new Date(f).toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
 const PAGOS = ["SINPE", "Efectivo", "Tarjeta"];
-const MENU = ["Dashboard", "POS", "Pedidos online", "Clientes", "Cierres de caja", "Joyas e inventario", "Compras y proveedores", "Reportes", "Contabilidad", "Flujo anual", "Usuarios", "Ajustes"];
+const MENU = ["Dashboard", "POS", "Pedidos online", "Clientes", "Marketing WhatsApp", "Cierres de caja", "Joyas e inventario", "Compras y proveedores", "Reportes", "Contabilidad", "Flujo anual", "Usuarios", "Ajustes"];
 
 function Ficha({ campos, inicial, onSave, boton = "Guardar" }) {
   return <form className="c" key={inicial?.id || "n"} onSubmit={async (e) => { const form = e.target, f = datos(e); for (const k in f) if (f[k] === "") f[k] = null; if (await onSave(f)) form.reset(); }}>
@@ -23,8 +25,12 @@ function Ficha({ campos, inicial, onSave, boton = "Guardar" }) {
 
 export default function Admin() {
   const [s, setS] = useState(null), [rol, setRol] = useState(null), [tab, setTab] = useState("Dashboard"), [msg, setMsg] = useState("");
-  const [x, setX] = useState({ productos: [], pedidos: [], gastos: [], config: [], clientes: [], proveedores: [], compras: [], cierres_caja: [], movimientos: [], proyecciones_flujo: [], admins: [] });
-  const [ed, setEd] = useState(null), [crec, setCrec] = useState(0), [car, setCar] = useState({}), [cli, setCli] = useState(""), [pago, setPago] = useState("Efectivo"), [q, setQ] = useState(""), [busy, setBusy] = useState(false);
+  const [x, setX] = useState({ productos: [], pedidos: [], gastos: [], config: [], clientes: [], proveedores: [], compras: [], cierres_caja: [], movimientos: [], proyecciones_flujo: [], mensajes: [], admins: [] });
+  const [ed, setEd] = useState(null), [crec, setCrec] = useState(0), [car, setCar] = useState({}), [cli, setCli] = useState(""), [pago, setPago] = useState("Efectivo"), [q, setQ] = useState(""), [busy, setBusy] = useState(false), [desc, setDesc] = useState(0), [quien, setQuien] = useState("");
+  const codigo = x.clientes.find((c) => c.id === +cli)?.codigo_cumple;
+  const [ofrece, setOfrece] = useState(0);
+  useEffect(() => { setDesc(0); setOfrece(0); if (codigo) db.rpc("cupon_valido", { p_codigo: codigo }).then((r) => setOfrece(r.data || 0)); }, [codigo]);
+  const felicitar = (id) => { setQuien(id); setTab("Marketing WhatsApp"); };
   useEffect(() => { const { data } = db.auth.onAuthStateChange((_, v) => setS(v)); return () => data.subscription.unsubscribe(); }, []);
   const cargar = async () => {
     const t = Object.keys(x), r = await Promise.all(t.map((n) => db.from(n).select("*").order("id", { ascending: false })));
@@ -54,7 +60,7 @@ export default function Admin() {
     const { data, error } = await db.storage.from("comprobantes").createSignedUrl(ruta, 120);
     if (error) { w.close(); setMsg(error.message); } else w.location = data.signedUrl;
   }
-  const menu = rol === "admin" ? MENU : MENU.slice(0, 5);
+  const menu = rol === "admin" ? MENU : MENU.slice(0, 6);
   const ventas = x.pedidos.filter((p) => VENTA.includes(p.estado));
   const suma = (l, k) => l.reduce((t, r) => t + (r[k] || 0), 0);
   const hoy = dia(new Date()), deHoy = ventas.filter((p) => dia(p.fecha) === hoy);
@@ -78,7 +84,7 @@ export default function Admin() {
   const resumen = (etq, grupos, campo) => <Tabla h={[etq, "Ventas", "Joyas", "Envíos", "Total"]} f={grupos.map((t) => { const v = ventas.filter((p) => p[campo] === t); return [t, v.length, crc(suma(v, "subtotal")), crc(suma(v, "envio")), crc(suma(v, "total"))]; })} />;
   async function vender() {
     setBusy(true);
-    if (await hacer(db.rpc("vender", { p: { pago, cliente_id: cli || null, items: items.map((p) => ({ id: p.id, cantidad: car[p.id] })) } }))) { setCar({}); setCli(""); }
+    if (await hacer(db.rpc("comprar", { p_pos: true, p_cupon: desc ? codigo : "", p: { pago, cliente_id: cli || null, items: items.map((p) => ({ id: p.id, cantidad: car[p.id] })) } }))) { setCar({}); setCli(""); }
     setBusy(false);
   }
   const editar = (t, r) => <button onClick={() => { setEd({ ...r, t }); scrollTo(0, 0); }}>Editar</button>;
@@ -88,6 +94,7 @@ export default function Admin() {
     <section><h2>{tab}</h2><p role="status">{msg}</p>
     {tab === "Dashboard" && <>
       <div className="g">{[["Ventas de hoy", crc(suma(deHoy, "total"))], ["Ventas hechas hoy", deHoy.length], ["Pedidos por verificar", x.pedidos.filter((p) => p.estado === "Por verificar").length], ["Caja", abierta ? "Abierta" : "Cerrada"]].map(([t, v]) => <div className="c" key={t}>{t}<h2>{v}</h2></div>)}</div>
+      <Cumples clientes={x.clientes} elegir={felicitar} />
       <h3>Stock bajo (1 o menos)</h3><Tabla h={["Joya", "Stock"]} f={x.productos.filter((p) => p.activo && p.stock <= 1).map((p) => [p.nombre, p.stock || "Agotada"])} />
     </>}
     {tab === "POS" && <>
@@ -97,7 +104,8 @@ export default function Admin() {
       <div className="c">{items.map((p) => <p key={p.id}>{car[p.id]} × {p.nombre} <button onClick={() => setCar({ ...car, [p.id]: car[p.id] - 1 })}>−</button></p>)}
         <select value={cli} onChange={(e) => setCli(e.target.value)}><option value="">Cliente de mostrador</option>{x.clientes.map((c) => <option key={c.id} value={c.id}>{c.nombre} {c.telefono}</option>)}</select>
         <select value={pago} onChange={(e) => setPago(e.target.value)}>{PAGOS.map((p) => <option key={p}>{p}</option>)}</select>
-        <h2>{crc(totalPos)}</h2><button disabled={busy || !abierta || !items.length} onClick={vender}>Cobrar</button></div>
+        {ofrece > 0 && <button onClick={() => setDesc(desc ? 0 : ofrece)}>{desc ? "Quitar descuento" : `🎂 Aplicar ${ofrece}% de cumpleaños`}</button>}
+        <h2>{crc(totalPos - Math.round(totalPos * desc / 100))}</h2><button disabled={busy || !abierta || !items.length} onClick={vender}>Cobrar</button></div>
     </>}
     {tab === "Pedidos online" && x.pedidos.filter((p) => p.canal === "Online").map((p) => <div className="c" key={p.id}>
       <b>#{p.id} {p.nombre}</b> · {p.telefono} · {p.estado} · {dia(p.fecha)}
@@ -106,10 +114,12 @@ export default function Admin() {
       <button onClick={() => ver(p.comprobante)}>Comprobante</button>
       {p.estado !== "Anulado" && ["Pagado", "Enviado", "Entregado", "Anulado"].map((e) => <button key={e} onClick={() => (e !== "Anulado" || confirm("¿Anular y devolver al inventario?")) && hacer(db.rpc("cambiar_estado", { p_id: p.id, p_estado: e }))}>{e}</button>)}
     </div>)}
+    {tab === "Marketing WhatsApp" && <Marketing key={quien} x={x} cfg={cfg} inicial={quien} hacer={hacer} />}
     {tab === "Clientes" && <>
-      <Ficha inicial={ed} onSave={guardarEn("clientes")} campos={[["nombre", "Nombre"], ["telefono", "Teléfono (8 dígitos)", "text", false], ["correo", "Correo", "email", false], ["direccion", "Dirección de envío", "text", false]]} />
+      <Cumples clientes={x.clientes} elegir={felicitar} />
+      <Ficha inicial={ed} onSave={(f) => guardarEn("clientes")({ ...f, telefono: f.telefono ? f.telefono.replace(/\D/g, "").slice(-8) : null })} campos={[["nombre", "Nombre"], ["telefono", "Teléfono (8 dígitos)", "text", false], ["correo", "Correo", "email", false], ["direccion", "Dirección de envío", "text", false], ["fecha_nacimiento", "Cumpleaños", "date", false], ["notas_crm", "Preferencias (metal, medidas, estilo)", "text", false]]} />
       {x.clientes.map((c) => { const h = x.pedidos.filter((p) => p.cliente_id === c.id); return <details className="c" key={c.id}><summary>{c.nombre} · {c.telefono} · {h.length} compras</summary>
-        <p>{c.direccion} {["provincia", "canton", "distrito", "direccion", "senas"].map((k) => c.datos[k]).filter(Boolean).join(", ")}</p>
+        <p>{c.fecha_nacimiento} {c.correo} {c.notas_crm}</p><p>{c.direccion} {["provincia", "canton", "distrito", "direccion", "senas"].map((k) => c.datos[k]).filter(Boolean).join(", ")}</p>
         {h.map((p) => <p key={p.id}>{dia(p.fecha)} #{p.id} {crc(p.total)} ({p.estado})</p>)}{editar("clientes", c)}</details>; })}
     </>}
     {tab === "Cierres de caja" && <>
@@ -149,7 +159,7 @@ export default function Admin() {
     </>}
     {tab === "Ajustes" && cfg.id && <QrTienda logo={cfg.logo_url} />}
     {tab === "Ajustes" && cfg.id && <Marca key={cfg.logo_url + cfg.eslogan} cfg={cfg} hacer={hacer} />}
-    {tab === "Ajustes" && <Ficha key={JSON.stringify(cfg)} inicial={cfg} onSave={(f) => hacer(db.from("config").update(f).eq("id", 1))} campos={[["sinpe_numero", "Número SINPE"], ["sinpe_nombre", "Nombre del titular SINPE"], ["envio_expres", "Tarifa exprés ₡", "number"], ["envio_correos", "Tarifa Correos ₡", "number"]]} />}
+    {tab === "Ajustes" && <Ficha key={JSON.stringify(cfg)} inicial={cfg} onSave={(f) => hacer(db.from("config").update(f).eq("id", 1))} campos={[["sinpe_numero", "Número SINPE"], ["sinpe_nombre", "Nombre del titular SINPE"], ["envio_expres", "Tarifa exprés ₡", "number"], ["envio_correos", "Tarifa Correos ₡", "number"], ["descuento_cumpleanos", "Descuento de cumpleaños %", "number"], ["vigencia_cumple", "Días de vigencia desde el cumpleaños", "number"]]} />}
     </section>
   </div>);
 }
