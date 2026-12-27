@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { db, crc, foto } from "@/lib/db";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
 import { Planilla, Presupuesto } from "../components/Operacion";
 import Marketing from "../components/Marketing";
 import Cumples from "../components/Cumples";
@@ -24,20 +26,30 @@ function Ficha({ campos, inicial, onSave, boton = "Guardar" }) {
     <button>{boton}</button></form>;
 }
 
+const RUTAS = { Dashboard: "dashboard", POS: "pos", "Pedidos online": "pedidos", Clientes: "clientes", "Marketing WhatsApp": "marketing", "Cierres de caja": "caja", "Joyas e inventario": "joyas", "Compras y proveedores": "compras", Reportes: "reportes", Contabilidad: "contabilidad", "Flujo anual": "flujo", Planilla: "planilla", "Presupuesto y gastos": "presupuesto", "Reseñas": "resenas", "Bitácora": "bitacora", Usuarios: "usuarios", Ajustes: "ajustes", "Menú": "menu" };
+
 export default function Admin() {
-  const [s, setS] = useState(null), [rol, setRol] = useState(null), [tab, setTab] = useState("Dashboard"), [msg, setMsg] = useState("");
+  const { modulo } = useParams(), router = useRouter();
+  const tab = MENU.find((t) => RUTAS[t] === modulo) || "Dashboard";
+  const setTab = (t) => router.push("/admin/" + RUTAS[t]);
+  const [aviso, setAviso] = useState("");
+  const [s, setS] = useState(null), [rol, setRol] = useState(null), [msg, setMsg] = useState("");
   const [x, setX] = useState({ productos: [], pedidos: [], gastos: [], config: [], clientes: [], proveedores: [], compras: [], cierres_caja: [], movimientos: [], proyecciones_flujo: [], mensajes: [], admins: [], configuracion_negocio: [], sesiones_usuarios: [], pagos_planilla: [], presupuestos_mensuales: [], gastos_operativos: [], resenas_clientes: [] });
-  const [ed, setEd] = useState(null), [crec, setCrec] = useState(0), [car, setCar] = useState({}), [cli, setCli] = useState(""), [pago, setPago] = useState("Efectivo"), [q, setQ] = useState(""), [busy, setBusy] = useState(false), [desc, setDesc] = useState(0), [quien, setQuien] = useState("");
+  const [ed, setEd] = useState(null), [crec, setCrec] = useState(0), [car, setCar] = useState({}), [cli, setCli] = useState(""), [pago, setPago] = useState("Efectivo"), [q, setQ] = useState(""), [busy, setBusy] = useState(false), [desc, setDesc] = useState(0), [quien] = useState(() => (typeof window !== "undefined" && sessionStorage.getItem("quien")) || "");
   const codigo = x.clientes.find((c) => c.id === +cli)?.codigo_cumple;
   const [ofrece, setOfrece] = useState(0);
   useEffect(() => { setDesc(0); setOfrece(0); if (codigo) db.rpc("cupon_valido", { p_codigo: codigo }).then((r) => setOfrece(r.data || 0)); }, [codigo]);
-  const felicitar = (id) => { setQuien(id); setTab("Marketing WhatsApp"); };
+  const felicitar = (id) => { sessionStorage.setItem("quien", id); setTab("Marketing WhatsApp"); };
+  useEffect(() => { if (tab !== "Marketing WhatsApp") sessionStorage.removeItem("quien"); }, [tab]);
   useEffect(() => { const { data } = db.auth.onAuthStateChange((_, v) => setS(v)); return () => data.subscription.unsubscribe(); }, []);
   const cargar = async () => {
     await db.rpc("turno");
     const columnas = { admins: "id,nombre,nivel_acceso,frecuencia_pago,modalidad_cobro,monto_tarifa,activo", productos: "id,nombre,categoria,materiales,medidas,precio,stock,foto,activo,disponible", pedidos: "id,fecha,nombre,telefono,entrega,datos,items,subtotal,envio,total,comprobante,estado,canal,pago,cliente_id,descuento" };
     const t = Object.keys(x), r = await Promise.all(t.map((n) => db.from(n).select(columnas[n] || "*").order("id", { ascending: false })));
-    const err = r.find((v) => v.error); if (err) setMsg(err.error.message);
+    // Un fallo en el historial de mensajes no afecta al resto del panel
+    const fallos = t.map((n, i) => ({ n, e: r[i].error })).filter((v) => v.e);
+    setAviso(fallos.some((v) => v.n === "mensajes") ? "No se pudo cargar el historial de mensajes." : "");
+    const otro = fallos.find((v) => v.n !== "mensajes"); if (otro) setMsg(otro.e.message);
     const d = Object.fromEntries(t.map((n, i) => [n, r[i].data || []]));
     const [{ data: yo }, { data: k }] = await Promise.all([db.rpc("mi_perfil"), db.rpc("costos")]);
     d.productos = d.productos.map((p) => ({ ...p, costo_fabricacion: k?.productos?.[p.id] }));
@@ -70,6 +82,14 @@ export default function Admin() {
   const permitido = rol === 3 ? MENU : rol === 2 ? ["Dashboard", "POS", "Pedidos online", "Clientes", "Marketing WhatsApp", "Cierres de caja", "Joyas e inventario"] : ["Pedidos online"];
   const menu = permitido.filter((t) => t === "Menú" || oculto[t] !== false);
   const vista = permitido.includes(tab) && (rol === 3 || menu.includes(tab)) ? tab : menu[0];
+  const visible = async (t) => {
+    const antes = x.configuracion_negocio;
+    const nuevo = { ...oculto, [t]: oculto[t] === false };
+    setX((v) => ({ ...v, configuracion_negocio: [{ ...v.configuracion_negocio[0], id: 1, modulos_visibles: nuevo }] }));
+    const { data, error } = await db.from("configuracion_negocio").update({ modulos_visibles: nuevo }).eq("id", 1).select("id");
+    if (error || !data?.length) { setX((v) => ({ ...v, configuracion_negocio: antes })); setMsg(error?.message || "No se guardó: falta la fila id = 1 o no tenés permiso."); }
+    else setMsg("✓ Listo");
+  };
   const toggle = (on, fn) => <input type="checkbox" role="switch" className="sw" checked={on} onChange={fn} />;
   const ventas = x.pedidos.filter((p) => VENTA.includes(p.estado));
   const suma = (l, k) => l.reduce((t, r) => t + (r[k] || 0), 0);
@@ -100,7 +120,7 @@ export default function Admin() {
   const editar = (t, r) => <button onClick={() => { setEd({ ...r, t }); scrollTo(0, 0); }}>Editar</button>;
 
   return (<div className="erp">
-    <nav>{menu.map((t) => <button key={t} className={t === vista ? "" : "off"} onClick={() => { setTab(t); setEd(null); setMsg(""); cargar(); }}>{t}</button>)}<form onSubmit={async (e) => { e.preventDefault(); const { data } = await db.rpc("turno", { p_pin: e.target.pin.value }); if (data) window.location.reload(); else setMsg("PIN incorrecto o bloqueado por 15 minutos"); }}><input name="pin" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="PIN de turno" required /><button>Cambiar turno</button></form><button className="off" onClick={async () => { await db.rpc("cerrar_turno"); await db.auth.signOut(); }}>Cerrar sesión</button></nav>
+    <nav>{menu.map((t) => <Link key={t} href={"/admin/" + RUTAS[t]} className={t === vista ? "nav on" : "nav"}>{t}</Link>)}<form onSubmit={async (e) => { e.preventDefault(); const { data } = await db.rpc("turno", { p_pin: e.target.pin.value }); if (data) window.location.reload(); else setMsg("PIN incorrecto o bloqueado por 15 minutos"); }}><input name="pin" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="PIN de turno" required /><button>Cambiar turno</button></form><button className="off" onClick={async () => { await db.rpc("cerrar_turno"); await db.auth.signOut(); }}>Cerrar sesión</button></nav>
     <section><h2>{vista}</h2><p role="status">{msg}</p>
     {vista === "Dashboard" && <>
       <div className="g">{[["Ventas de hoy", crc(suma(deHoy, "total"))], ["Ventas hechas hoy", deHoy.length], ["Pedidos por verificar", x.pedidos.filter((p) => p.estado === "Por verificar").length], ["Caja", abierta ? "Abierta" : "Cerrada"]].map(([t, v]) => <div className="c" key={t}>{t}<h2>{v}</h2></div>)}</div>
@@ -124,6 +144,7 @@ export default function Admin() {
       {rol === 1 ? ["Enviado", "Entregado"].map((e) => <button key={e} onClick={() => hacer(db.rpc("preparar", { p_id: p.id, p_estado: e }))}>{e}</button>) : <button onClick={() => ver(p.comprobante)}>Comprobante</button>}
       {rol > 1 && p.estado !== "Anulado" && ["Pagado", "Enviado", "Entregado", "Anulado"].map((e) => <button key={e} onClick={() => (e !== "Anulado" || confirm("¿Anular y devolver al inventario?")) && hacer(db.rpc("cambiar_estado", { p_id: p.id, p_estado: e }))}>{e}</button>)}
     </div>)}
+    {vista === "Marketing WhatsApp" && aviso && <p role="alert">{aviso}</p>}
     {vista === "Marketing WhatsApp" && <Marketing key={quien} x={x} cfg={cfg} inicial={quien} hacer={hacer} />}
     {vista === "Clientes" && <>
       <Cumples clientes={x.clientes} elegir={felicitar} />
@@ -175,7 +196,7 @@ export default function Admin() {
       {ed?.t === "admins" && <Ficha inicial={ed} onSave={async (f) => { const v = { ...f, activo: f.activo === "Sí" }; if (!v.pin_rapido) delete v.pin_rapido; const ok = await hacer(db.from("admins").update(v).eq("id", ed.id)); if (ok) setEd(null); return ok; }} campos={[["nombre", "Nombre"], ["nivel_acceso", "Nivel", [[1, "1 · Taller"], [2, "2 · Ventas"], [3, "3 · Admin"]]], ["frecuencia_pago", "Frecuencia", ["semanal", "quincenal", "mensual"]], ["modalidad_cobro", "Cobra por", ["hora", "turno", "fijo"]], ["monto_tarifa", "Tarifa ₡", "number"], ["pin_rapido", "PIN nuevo (4 dígitos)", "password", false], ["activo", "Activo", ["Sí", "No"]]]} />}
       {x.admins.map((a) => <p key={a.id}>{a.nombre || a.id.slice(0, 8)} · nivel {a.nivel_acceso} · {a.activo ? "activo" : "bloqueado"} {editar("admins", { ...a, activo: a.activo ? "Sí" : "No" })}</p>)}
     </>}
-    {vista === "Menú" && MENU.filter((t) => t !== "Menú").map((t) => <p className="c" key={t}>{toggle(oculto[t] !== false, () => hacer(db.from("configuracion_negocio").update({ modulos_visibles: { ...oculto, [t]: oculto[t] === false } }).eq("id", x.configuracion_negocio[0].id)))} {t} <button onClick={() => setTab(t)}>Abrir módulo</button></p>)}
+    {vista === "Menú" && MENU.filter((t) => t !== "Menú").map((t) => <p className="c" key={t}>{toggle(oculto[t] !== false, () => visible(t))} {t} <Link className="admin" href={"/admin/" + RUTAS[t]}>Abrir módulo</Link></p>)}
     {vista === "Ajustes" && cfg.id && <QrTienda logo={cfg.logo_url} />}
     {vista === "Ajustes" && cfg.id && <Marca key={cfg.logo_url + cfg.eslogan} cfg={cfg} hacer={hacer} />}
     {vista === "Ajustes" && <Ficha key={JSON.stringify(cfg)} inicial={cfg} onSave={(f) => hacer(db.from("config").update(f).eq("id", 1))} campos={[["sinpe_numero", "Número SINPE"], ["sinpe_nombre", "Nombre del titular SINPE"], ["envio_expres", "Tarifa exprés ₡", "number"], ["envio_correos", "Tarifa Correos ₡", "number"], ["descuento_cumpleanos", "Descuento de cumpleaños %", "number"], ["vigencia_cumple", "Días de vigencia desde el cumpleaños", "number"]]} />}
