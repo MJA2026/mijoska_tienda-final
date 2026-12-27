@@ -10,3 +10,6 @@ input,select,textarea,button{box-sizing:border-box;font:inherit;padding:10px;mar
 input,select,textarea{width:100%}
 button{background:#D4AF37;color:#111;font-weight:700;cursor:pointer;margin-right:6px}button:disabled{opacity:.4}
 a{color:#D4AF37}table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #D4AF3733;text-align:right}
+main:has(.erp){max-width:1300px}.erp{display:grid;grid-template-columns:210px minmax(0,1fr);gap:16px}
+.erp nav button{display:block;width:100%;text-align:left}button.off{background:#1F1F23;color:#D4AF37}
+@media(max-width:700px){.erp{grid-template-columns:1fr}.erp nav{display:flex;overflow-x:auto}.erp nav button{width:auto;white-space:nowrap}}
